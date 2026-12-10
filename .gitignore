@@ -1,0 +1,8 @@
+shell.nix
+result
+result-*
+*.rock
+luarocks_*
+.direnv/
+.envrc.local
+test/fixtures/
