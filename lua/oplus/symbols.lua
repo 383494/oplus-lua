@@ -414,6 +414,7 @@ local special_syms = {
 	["DDownarrow"] = "⟱",
 	["Ddownarrow"] = "⤋",
 	["dh"] = "ð",
+	["dif"] = "d",
 	["diagdown"] = "⟍",
 	["diagup"] = "⟋",
 	["diameter"] = "⌀",
@@ -2661,6 +2662,15 @@ local mathfrak = {
 }
 
 local plain_functions = {
+	["arccos"] = true,
+	["arccot"] = true,
+	["arcsin"] = true,
+	["arctan"] = true,
+	["cos"] = true,
+	["cosh"] = true,
+	["cot"] = true,
+	["coth"] = true,
+	["csc"] = true,
 	["det"] = true,
 	["exp"] = true,
 	["lim"] = true,
@@ -2668,6 +2678,11 @@ local plain_functions = {
 	["log"] = true,
 	["max"] = true,
 	["min"] = true,
+	["sec"] = true,
+	["sin"] = true,
+	["sinh"] = true,
+	["tan"] = true,
+	["tanh"] = true,
 }
 
 return {

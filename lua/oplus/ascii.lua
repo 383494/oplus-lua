@@ -165,6 +165,67 @@ local function unpack_explist(exp)
 end
 
 
+local sub_letters = {
+	["+"] = "₊", ["-"] = "₋", ["="] = "₌", ["("] = "₍", [")"] = "₎",
+	["a"] = "ₐ", ["e"] = "ₑ", ["o"] = "ₒ", ["x"] = "ₓ", ["ə"] = "ₔ",
+	["h"] = "ₕ", ["k"] = "ₖ", ["l"] = "ₗ", ["m"] = "ₘ", ["n"] = "ₙ",
+	["p"] = "ₚ", ["s"] = "ₛ", ["t"] = "ₜ", ["i"] = "ᵢ", ["j"] = "ⱼ",
+	["r"] = "ᵣ", ["u"] = "ᵤ", ["v"] = "ᵥ",
+	["0"] = "₀", ["1"] = "₁", ["2"] = "₂", ["3"] = "₃", ["4"] = "₄",
+	["5"] = "₅", ["6"] = "₆", ["7"] = "₇", ["8"] = "₈", ["9"] = "₉",
+}
+
+local sup_letters = {
+	["+"] = "⁺", ["-"] = "⁻", ["="] = "⁼", ["("] = "⁽", [")"] = "⁾",
+	["n"] = "ⁿ", ["i"] = "ⁱ", ["j"] = "ʲ", ["w"] = "ʷ", ["T"] = "ᵀ",
+	["A"] = "ᴬ", ["B"] = "ᴮ", ["D"] = "ᴰ", ["E"] = "ᴱ", ["G"] = "ᴳ",
+	["H"] = "ᴴ", ["I"] = "ᴵ", ["J"] = "ᴶ", ["K"] = "ᴷ", ["L"] = "ᴸ",
+	["M"] = "ᴹ", ["N"] = "ᴺ", ["O"] = "ᴼ", ["P"] = "ᴾ", ["R"] = "ᴿ",
+	["U"] = "ᵁ", ["V"] = "ⱽ", ["W"] = "ᵂ",
+	["0"] = "⁰", ["1"] = "¹", ["2"] = "²", ["3"] = "³", ["4"] = "⁴",
+	["5"] = "⁵", ["6"] = "⁶", ["7"] = "⁷", ["8"] = "⁸", ["9"] = "⁹",
+}
+
+--- Try to build a Unicode subscript/superscript string from a list of exps.
+--- Returns (string, type) on success, or nil if any exp can't be rendered inline.
+local function expr_to_unicode(exps, letter_table)
+  local str, t = "", nil
+  if #exps == 1 and exps[1].kind == "numexp" or (exps[1].kind == "symexp" and string.match(exps[1].sym, "^%d+$")) then
+    t = "num"
+  elseif exps[1].kind == "symexp" and string.match(exps[1].sym, "^%a+$") then
+    t = "var"
+  else
+    t = "sym"
+  end
+  for _, exp in ipairs(exps) do
+    if exp.kind == "numexp" and math.floor(exp.num) == exp.num then
+      local num = exp.num
+      if num == 0 then
+        str = str .. letter_table["0"]
+      else
+        if num < 0 then
+          str = "₋" .. str
+          num = math.abs(num)
+        end
+        local digits = ""
+        while num ~= 0 do
+          digits = letter_table[tostring(num%10)] .. digits
+          num = math.floor(num / 10)
+        end
+        str = str .. digits
+      end
+    elseif exp.kind == "symexp" then
+      if letter_table[exp.sym] and not exp.sub and not exp.sup then
+        str = str .. letter_table[exp.sym]
+      else
+        return nil
+      end
+    else
+      return nil
+    end
+  end
+  return str, t
+end
 local function try_unicode_frac(exps)
   if #exps ~= 1 then return nil end
   local exp = exps[1]
@@ -182,17 +243,33 @@ end
 
 local function put_subsup_aside(g, sub, sup)
   if not (sub and sup) then return g end
+  -- sub and sup are exchanged to make the most compact expression
+  local sub_str, sub_t = expr_to_unicode(sup.exps, sub_letters)
+  local sup_str, sup_t = expr_to_unicode(sub.exps, sup_letters)
+  if sub_str and sup_str then
+    local sup_g = grid:new(utf8len(sub_str), 1, { sub_str }, sub_t)
+    local sub_g = grid:new(utf8len(sup_str), 1, { sup_str }, sup_t)
+    return g:join_sub_sup(sub_g, sup_g)
+  end
   return g:join_sub_sup(to_ascii({sub}, 1), to_ascii({sup}, 1))
 end
 
 local function put_if_only_sub(g, sub, sup)
   if not (sub and not sup) then return g end
+  local sub_str, sub_t = expr_to_unicode(sub.exps, sub_letters)
+  if sub_str and #sub_str > 0 then
+    return g:join_hori(grid:new(utf8len(sub_str), 1, { sub_str }, sub_t))
+  end
   local subgrid = try_unicode_frac(sub.exps) or to_ascii({sub}, 1)
   return g:combine_sub(subgrid)
 end
 
 local function put_if_only_sup(g, sub, sup)
   if not (sup and not sub) then return g end
+  local sup_str, sup_t = expr_to_unicode(sup.exps, sup_letters)
+  if sup_str and #sup_str > 0 then
+    return g:join_hori(grid:new(utf8len(sup_str), 1, { sup_str }, sup_t), true)
+  end
   local supgrid = try_unicode_frac(sup.exps) or to_ascii({sup}, 1)
   return g:join_super(supgrid)
 end
@@ -533,7 +610,11 @@ function to_ascii(explist, exp_i)
     	    g = grid:new(1, 1, { "‖" }, "sym")
     	  end
 
-    	elseif special_syms[name] or special_nums[name] or greek_etc[name] then
+    	elseif (special_syms[name] or special_nums[name] or greek_etc[name])
+    	    and not accent_chars[name] and not over_decorators[name] and not under_decorators[name]
+    	    and name ~= "bar" and name ~= "vec" and name ~= "overline" and name ~= "underline" and name ~= "dash"
+    	    and name ~= "cancel" and name ~= "strike" and name ~= "overbrace" and name ~= "underbrace"
+    	    and name ~= "xrightarrow" and name ~= "xleftarrow" and name ~= "sqrt" and name ~= "root" then
     		local sym = special_syms[name] or special_nums[name] or greek_etc[name]
     	  local t
     	  if special_syms[name] then
@@ -604,7 +685,7 @@ function to_ascii(explist, exp_i)
     	elseif font_commands[name] then
     	  g, exp_i = make_font_grid(font_commands[name], explist, exp_i)
 
-    	elseif plain_functions[name] then
+    	elseif plain_functions[name] and name ~= "dif" then
     		local next_exp = explist[exp_i+1]
     		if next_exp and (next_exp.kind == "parexp" or next_exp.kind == "braexp") then
     			g = grid:new(#name, 1, {name})
