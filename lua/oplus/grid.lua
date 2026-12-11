@@ -208,14 +208,9 @@ function grid:combine_sub(other)
 end
 
 function grid:join_sub_sup(sub, sup)
-	local upper_spacer = grid:new(self.w, sup.h)
-	local middle_spacer = grid:new(math.max(sub.w, sup.w), self.h)
-
-	local right = sup:join_vert(middle_spacer, true)
-	right = right:join_vert(sub, true)
-
-	local left = upper_spacer:join_vert(self, true)
-	local res = left:join_hori(right, true)
+	-- attach each script to the base alone so the base is not duplicated
+	local res = self:combine_sub(sub)
+	res = res:join_super(sup)
 	res.my = self.my + sup.h
 	return res
 end

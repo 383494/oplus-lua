@@ -272,6 +272,45 @@ walk_text_node = function(node, ctx)
   return result
 end
 
+local function first_bracket_group(nodes, start)
+  local depth = 0
+  for i = start, #nodes do
+    local t = nodes[i]:type()
+    if t == "[" then
+      depth = depth + 1
+      if depth == 1 then return i end
+    elseif t == "]" then
+      depth = depth - 1
+      if depth == 0 then return nil end
+    end
+  end
+  return nil
+end
+
+local function walk_optional_degree(node, ctx)
+  local children = {}
+  for child in node:iter_children() do
+    table.insert(children, child)
+  end
+  local open = first_bracket_group(children, 2)
+  if not open then return nil end
+  local degree = {}
+  local depth = 1
+  local i = open + 1
+  while i <= #children and depth > 0 do
+    local t = children[i]:type()
+    if t == "[" then depth = depth + 1
+    elseif t == "]" then
+      depth = depth - 1
+      if depth == 0 then break end
+    end
+    local nodes = walk_node(children[i], ctx)
+    for _, n in ipairs(nodes) do table.insert(degree, n) end
+    i = i + 1
+  end
+  return { kind = "explist", exps = degree }
+end
+
 walk_generic_command = function(node, ctx)
   local cmd_name = get_cmd_name(node, ctx)
   if not cmd_name then return {} end
@@ -294,7 +333,7 @@ walk_generic_command = function(node, ctx)
     return result
 
   -- One-arg commands (accents, decorations, fonts)
-  elseif cmd_name == "sqrt" or cmd_name == "hat" or cmd_name == "tilde"
+  elseif cmd_name == "hat" or cmd_name == "tilde"
     or cmd_name == "dot" or cmd_name == "ddot" or cmd_name == "dddot"
     or cmd_name == "bar" or cmd_name == "vec"
     or cmd_name == "overline" or cmd_name == "underline"
@@ -302,7 +341,7 @@ walk_generic_command = function(node, ctx)
     or cmd_name == "mathbb" or cmd_name == "mathbf" or cmd_name == "mathcal" or cmd_name == "mathfrak"
     or cmd_name == "mathscr" or cmd_name == "mathsf" or cmd_name == "mathtt"
     or cmd_name == "overbrace" or cmd_name == "underbrace"
-    or cmd_name == "binom" or cmd_name == "pmod"
+    or cmd_name == "pmod"
     or cmd_name == "operatorname" or cmd_name == "mathrm"
     or cmd_name == "texttt" or cmd_name == "textit" or cmd_name == "textbf" then
     local result = { { kind = "funexp", sym = cmd_name } }
@@ -310,6 +349,34 @@ walk_generic_command = function(node, ctx)
       table.insert(result, { kind = "explist", exps = walk_curly_content(args[1], ctx) })
     end
     return result
+
+  -- \sqrt[degree]{radicand}: the degree is an optional bracket group
+  elseif cmd_name == "sqrt" then
+    local result = { { kind = "funexp", sym = "root" } }
+    local degree = walk_optional_degree(node, ctx)
+    if degree then table.insert(result, degree) end
+    if #args >= 1 then
+      table.insert(result, { kind = "explist", exps = walk_curly_content(args[1], ctx) })
+    end
+    return result
+
+  -- \binom{n}{k}: two arguments fed to the binom block
+  elseif cmd_name == "binom" then
+    local content = {}
+    local count = math.min(#args, 2)
+    for i = 1, count do
+      for _, n in ipairs(walk_curly_content(args[i], ctx)) do
+        table.insert(content, n)
+      end
+      if i < count then
+        table.insert(content, { kind = "funexp", sym = "\\" })
+      end
+    end
+    return { {
+      kind = "blockexp",
+      first = { kind = "explist", exps = { { kind = "symexp", sym = "binom" } } },
+      content = { kind = "explist", exps = content },
+    } }
 
   -- \xrightarrow / \xleftarrow: optional [below] + mandatory {above}
   elseif cmd_name == "xrightarrow" or cmd_name == "xleftarrow" then
@@ -375,31 +442,28 @@ end
 local function walk_math_delimiter(node, ctx)
   local open_char, close_char
   local content_children = {}
+  local after_left = false
 
   for child in node:iter_children() do
     local t = child:type()
-    if t == "\\left" or t == "\\right" then
-      -- skip markers
-    elseif t == "command_name" then
-      -- command-based delimiters like \langle, \rangle
-      local cmd_text = get_text(child, ctx):gsub("^\\", "")
-      if cmd_text == "langle" or cmd_text == "rangle" then
-        if not open_char then
-          open_char = cmd_text
-        else
-          close_char = cmd_text
-        end
+    if t == "\\left" then
+      after_left = true
+    elseif t == "\\right" then
+      after_left = false
+    else
+      local delim
+      if t == "command_name" then
+        delim = get_text(child, ctx):gsub("^\\", "")
+      elseif not child:named() then
+        delim = t
+      end
+      if delim and after_left and not open_char then
+        open_char = delim
+      elseif delim and open_char and not close_char then
+        close_char = delim
       else
         table.insert(content_children, child)
       end
-    elseif not child:named() then
-      if not open_char then
-        open_char = t
-      else
-        close_char = t
-      end
-    elseif child:named() then
-      table.insert(content_children, child)
     end
   end
 
@@ -413,13 +477,28 @@ local function walk_math_delimiter(node, ctx)
 
   local inner = { kind = "explist", exps = inner_exps }
 
-  if open_char == "[" and close_char == "]" then
-    return { kind = "braexp", exp = inner }
-  elseif open_char == "langle" or close_char == "rangle" then
-    return { kind = "angexp", exp = inner }
-  else
-    return { kind = "parexp", exp = inner }
+  local exp = { kind = "parexp", exp = inner }
+  local function side(ch)
+    if ch == "[" or ch == "]" then return "brack"
+    elseif ch == "{" or ch == "}" then return "brace"
+    elseif ch == "|" then return "bar"
+    elseif ch == "langle" or ch == "rangle" then return "angle"
+    elseif ch == "." then return "none"
+    end
+    return "par"
   end
+  local open, close = side(open_char), side(close_char)
+  if open == "none" then exp.open_side = "none" end
+  if close == "none" then exp.close_side = "none" end
+  if open == "angle" or close == "angle" then
+    exp.kind = "angexp"
+  elseif open ~= close then
+    exp.open_side = open
+    exp.close_side = close
+  elseif open ~= "par" then
+    exp.kind = ({ brack = "braexp", brace = "braceexp", bar = "barexp" })[open]
+  end
+  return exp
 end
 
 local function walk_environment(node, ctx)
@@ -439,6 +518,8 @@ local function walk_environment(node, ctx)
           end
         end
       end
+    elseif t == "curly_group" and env_name == "array" then
+      -- column spec like {cc}; the framework lays cells out by content
     elseif t ~= "end" then
       table.insert(content_children, child)
     end

@@ -11,8 +11,14 @@ local style = {
 	right_middle_par = "⎟",
 	right_bottom_par = "⎠",
 
-	left_single_par = "(",
-	right_single_par = ")",
+	left_single_par = "⎛",
+	right_single_par = "⎞",
+	left_single_brack = "[",
+	right_single_brack = "]",
+	left_single_brace = "{",
+	right_single_brace = "}",
+	left_single_bar = "|",
+	right_single_bar = "|",
 
 	comma_sign = ", ",
 

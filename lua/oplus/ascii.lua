@@ -243,9 +243,8 @@ end
 
 local function put_subsup_aside(g, sub, sup)
   if not (sub and sup) then return g end
-  -- sub and sup are exchanged to make the most compact expression
-  local sub_str, sub_t = expr_to_unicode(sup.exps, sub_letters)
-  local sup_str, sup_t = expr_to_unicode(sub.exps, sup_letters)
+  local sub_str, sub_t = expr_to_unicode(sub.exps, sub_letters)
+  local sup_str, sup_t = expr_to_unicode(sup.exps, sup_letters)
   if sub_str and sup_str then
     local sup_g = grid:new(utf8len(sub_str), 1, { sub_str }, sub_t)
     local sub_g = grid:new(utf8len(sup_str), 1, { sup_str }, sup_t)
@@ -428,6 +427,18 @@ local font_commands = {
 	["mathfrak"] = mathfrak,
 }
 
+local make_bracket_enclosure
+
+local function vmatrix_bars(r, first, last)
+  local bars = {}
+  for y = 1, r.h do
+    if y == 1 then table.insert(bars, first)
+    elseif y == r.h and last then table.insert(bars, last)
+    else table.insert(bars, first) end
+  end
+  return bars
+end
+
 local block_enclosures = {
 	["matrix"]  = function(r) return r end,
 	["align"]   = function(r) return r end,
@@ -437,6 +448,10 @@ local block_enclosures = {
 	["cases"]   = function(r) return r:enclose_left_bracket() end,
 	["binom"]   = function(r) return r:enclose_paren() end,
 	["vec"]     = function(r) return r:enclose_paren() end,
+	["Bmatrix"] = function(r) return make_bracket_enclosure(vmatrix_bars(r, "⎡", "⎣"), vmatrix_bars(r, "⎤", "⎦"), r) end,
+	["vmatrix"] = function(r) return make_bracket_enclosure(vmatrix_bars(r, "│"), vmatrix_bars(r, "│"), r) end,
+	["Vmatrix"] = function(r) return make_bracket_enclosure(vmatrix_bars(r, "‖"), vmatrix_bars(r, "‖"), r) end,
+	["array"]   = function(r) return r end,
 }
 
 local overbrace_char = "⏞"
@@ -476,7 +491,7 @@ local function make_bar_decoration(bar_char, belowgrid)
   return grid:new(belowgrid.w, 1, { bar })
 end
 
-local function make_bracket_enclosure(left_c, right_c, ingrid)
+make_bracket_enclosure = function(left_c, right_c, ingrid)
   local lb = grid:new(1, ingrid.h, left_c)
   local rb = grid:new(1, ingrid.h, right_c)
   return lb:join_hori(ingrid, true):join_hori(rb, true)
@@ -803,8 +818,47 @@ function to_ascii(explist, exp_i)
     		g = grid:new(utf8len("\\" .. name), 1, { "\\" .. name })
     	end
 
-    elseif exp.kind == "parexp" then
-    	g = to_ascii({exp.exp}, 1):enclose_paren()
+    elseif exp.kind == "parexp" or exp.kind == "braexp" or exp.kind == "angexp"
+        or exp.kind == "barexp" or exp.kind == "braceexp" then
+      local ingrid = to_ascii({exp.exp}, 1)
+      local function delim(side, is_open)
+        if side == "none" then return " " end
+        if side == "brack" then return is_open and "[" or "]" end
+        if side == "brace" then return is_open and "{" or "}" end
+        if side == "bar" then return "|" end
+        if side == "angle" then return is_open and "⟨" or "⟩" end
+        if exp.kind == "parexp" then return is_open and style.left_single_par or style.right_single_par end
+        if exp.kind == "braexp" then return is_open and style.left_single_brack or style.right_single_brack end
+        if exp.kind == "braceexp" then return is_open and style.left_single_brace or style.right_single_brace end
+        if exp.kind == "barexp" then return is_open and style.left_single_bar or style.right_single_bar end
+        return is_open and "⟨" or "⟩"
+      end
+      local default_side = ({ parexp = "par", braexp = "brack", barexp = "bar", angexp = "angle", braceexp = "brace" })[exp.kind]
+      local open_side, close_side = exp.open_side or default_side, exp.close_side or default_side
+      if open_side == default_side and close_side == default_side then
+        if exp.kind == "parexp" then
+          g = ingrid:enclose_paren()
+        elseif exp.kind == "braexp" then
+          g = combine_brackets(ingrid)
+        elseif exp.kind == "angexp" then
+          g = ingrid:enclose_angle()
+        else
+          local left_bar, right_bar = delim(open_side, true), delim(close_side, false)
+          local left_bars, right_bars = {}, {}
+          for _ = 1, ingrid.h do
+            table.insert(left_bars, left_bar)
+            table.insert(right_bars, right_bar)
+          end
+          g = make_bracket_enclosure(left_bars, right_bars, ingrid)
+        end
+      else
+        local left_c, right_c = {}, {}
+        for _ = 1, ingrid.h do
+          table.insert(left_c, delim(open_side, true))
+          table.insert(right_c, delim(close_side, false))
+        end
+        g = make_bracket_enclosure(left_c, right_c, ingrid)
+      end
 
     elseif exp.kind == "blockexp" then
       local sym = unpack_explist(exp.first)
@@ -864,18 +918,6 @@ function to_ascii(explist, exp_i)
     	local c2 = leftgrid:join_vert(opgrid):join_vert(rightgrid)
     	c2.my = leftgrid.h
       g = c2:enclose_paren()
-
-    elseif exp.kind == "braexp" then
-    	g = combine_brackets(to_ascii({exp.exp}, 1))
-
-    elseif exp.kind == "angexp" then
-    	g = to_ascii({exp.exp}, 1):enclose_angle()
-
-    elseif exp.kind == "barexp" then
-      local ingrid = to_ascii({exp.exp}, 1)
-      local bars = {}
-      for _=1,ingrid.h do table.insert(bars, "‖") end
-      g = make_bracket_enclosure(bars, bars, ingrid)
 
     else
       assert(false, "Unrecognized token")
