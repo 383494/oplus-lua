@@ -1,0 +1,4 @@
+\begin{cases} x & x>0 \\ 0 & x=0 \end{cases}
+---
+⎧x x>0  
+⎩0 x = 0

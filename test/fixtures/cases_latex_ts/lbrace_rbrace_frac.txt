@@ -1,0 +1,5 @@
+\lbrace \frac{a}{b} \rbrace
+---
+   a   
+ { ― } 
+   b   

@@ -1,0 +1,8 @@
+\begin{matrix} \frac{a}{b} & \sqrt{x} \\ \alpha & \sum_{i=1}^{n} i \end{matrix}
+---
+a  ┌─    
+― \│x    
+b        
+    n    
+α   ∑   i
+  i = 1  

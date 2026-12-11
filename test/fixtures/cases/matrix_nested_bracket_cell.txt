@@ -1,0 +1,6 @@
+\begin{pmatrix} \left( \frac{1}{2} \right) & 0 \\ 0 & 1 \end{pmatrix}
+---
+⎛⎛1⎞  ⎞
+⎜⎜―⎟ 0⎟
+⎜⎝2⎠  ⎟
+⎝0   1⎠

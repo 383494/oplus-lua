@@ -1,0 +1,3 @@
+floor(x) + ceil(y)
+---
+⌊x⌋ + ⌈y⌉

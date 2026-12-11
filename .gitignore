@@ -5,4 +5,3 @@ result-*
 luarocks_*
 .direnv/
 .envrc.local
-test/fixtures/
