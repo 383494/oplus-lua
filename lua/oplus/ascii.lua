@@ -5,9 +5,7 @@ local style = symbols.style
 local greek_etc = symbols.greek_etc
 local special_nums = symbols.special_nums
 local special_syms = symbols.special_syms
-local sub_letters = symbols.sub_letters
 local frac_set = symbols.frac_set
-local sup_letters = symbols.sup_letters
 local mathbb = symbols.mathbb
 local mathcal = symbols.mathcal
 local mathfrak = symbols.mathfrak
@@ -166,48 +164,7 @@ local function unpack_explist(exp)
   return exp
 end
 
---- Try to build a Unicode subscript/superscript string from a list of exps.
---- Returns (string, type) on success, or nil if any exp can't be rendered inline.
-local function expr_to_unicode(exps, letter_table)
-  local str, t = "", nil
-  if #exps == 1 and exps[1].kind == "numexp" or (exps[1].kind == "symexp" and string.match(exps[1].sym, "^%d+$")) then
-    t = "num"
-  elseif exps[1].kind == "symexp" and string.match(exps[1].sym, "^%a+$") then
-    t = "var"
-  else
-    t = "sym"
-  end
-  for _, exp in ipairs(exps) do
-    if exp.kind == "numexp" and math.floor(exp.num) == exp.num then
-      local num = exp.num
-      if num == 0 then
-        str = str .. letter_table["0"]
-      else
-        if num < 0 then
-          str = "₋" .. str
-          num = math.abs(num)
-        end
-        local digits = ""
-        while num ~= 0 do
-          digits = letter_table[tostring(num%10)] .. digits
-          num = math.floor(num / 10)
-        end
-        str = str .. digits
-      end
-    elseif exp.kind == "symexp" then
-      if letter_table[exp.sym] and not exp.sub and not exp.sup then
-        str = str .. letter_table[exp.sym]
-      else
-        return nil
-      end
-    else
-      return nil
-    end
-  end
-  return str, t
-end
 
---- Try to render a frac sub/sup as a compact Unicode fraction (e.g. ½).
 local function try_unicode_frac(exps)
   if #exps ~= 1 then return nil end
   local exp = exps[1]
@@ -220,51 +177,22 @@ local function try_unicode_frac(exps)
   if frac_set[A] and frac_set[A][B] then
     return grid:new(1, 1, { frac_set[A][B] })
   end
-  local num_str, den_str = "", ""
-  if math.floor(A) == A then
-    local s = tostring(A)
-    for i=1,#s do num_str = num_str .. sup_letters[s:sub(i,i)] end
-  end
-  if math.floor(B) == B then
-    local s = tostring(B)
-    for i=1,#s do den_str = den_str .. sub_letters[s:sub(i,i)] end
-  end
-  if #num_str > 0 and #den_str > 0 then
-    local frac_str = num_str .. "⁄" .. den_str
-    return grid:new(utf8len(frac_str), 1, { frac_str })
-  end
   return nil
 end
 
 local function put_subsup_aside(g, sub, sup)
   if not (sub and sup) then return g end
-  -- sub and sup are exchanged to make the most compact expression
-  local sub_str, sub_t = expr_to_unicode(sup.exps, sub_letters)
-  local sup_str, sup_t = expr_to_unicode(sub.exps, sup_letters)
-  if sub_str and sup_str then
-    local sup_g = grid:new(utf8len(sub_str), 1, { sub_str }, sub_t)
-    local sub_g = grid:new(utf8len(sup_str), 1, { sup_str }, sup_t)
-    return g:join_sub_sup(sub_g, sup_g)
-  end
   return g:join_sub_sup(to_ascii({sub}, 1), to_ascii({sup}, 1))
 end
 
 local function put_if_only_sub(g, sub, sup)
   if not (sub and not sup) then return g end
-  local sub_str, sub_t = expr_to_unicode(sub.exps, sub_letters)
-  if sub_str and #sub_str > 0 then
-    return g:join_hori(grid:new(utf8len(sub_str), 1, { sub_str }, sub_t))
-  end
   local subgrid = try_unicode_frac(sub.exps) or to_ascii({sub}, 1)
   return g:combine_sub(subgrid)
 end
 
 local function put_if_only_sup(g, sub, sup)
   if not (sup and not sub) then return g end
-  local sup_str, sup_t = expr_to_unicode(sup.exps, sup_letters)
-  if sup_str and #sup_str > 0 then
-    return g:join_hori(grid:new(utf8len(sup_str), 1, { sup_str }, sup_t), true)
-  end
   local supgrid = try_unicode_frac(sup.exps) or to_ascii({sup}, 1)
   return g:join_super(supgrid)
 end
@@ -272,14 +200,56 @@ end
 
 -- Lookup tables for table-driven dispatch
 local op_symbols = {
-	["int"]    = "∫",
-	["iint"]   = "∬",
-	["iiint"]  = "∭",
-	["oint"]   = "∮",
-	["oiint"]  = "∯",
-	["oiiint"] = "∰",
-	["sum"]    = "∑",
-	["prod"]   = "∏",
+	["arabichad"]        = "𞻱",
+	["arabicmaj"]        = "𞻰",
+	["awint"]            = "⨑",
+	["Bbbsum"]           = "⅀",
+	["bigbot"]           = "⟘",
+	["bigcupdot"]        = "⨃",
+	["biginterleave"]    = "⫼",
+	["bigodot"]          = "⨀",
+	["bigoplus"]         = "⨁",
+	["bigotimes"]        = "⨂",
+	["bigtalloblong"]    = "⫿",
+	["bigtimes"]         = "⨉",
+	["bigtop"]           = "⟙",
+	["bigtriangleleft"]  = "⨞",
+	["bigvee"]           = "⋁",
+	["bigwedge"]         = "⋀",
+	["cirfnint"]         = "⨐",
+	["fullouterjoin"]    = "⟗",
+	["iiiint"]           = "⨌",
+	["iiint"]            = "∭",
+	["iint"]             = "∬",
+	["int"]              = "∫",
+	["intBar"]           = "⨎",
+	["intcap"]           = "⨙",
+	["intcup"]           = "⨚",
+	["intlarhk"]         = "⨗",
+	["intx"]             = "⨘",
+	["Join"]             = "⨝",
+	["leftouterjoin"]    = "⟕",
+	["lowint"]           = "⨜",
+	["modtwosum"]        = "⨊",
+	["npolint"]          = "⨔",
+	["oiiint"]           = "∰",
+	["oiint"]            = "∯",
+	["oint"]             = "∮",
+	["ointctrclockwise"] = "∳",
+	["pointint"]         = "⨕",
+	["prod"]             = "∏",
+	["rightouterjoin"]   = "⟖",
+	["rppolint"]         = "⨒",
+	["scpolint"]         = "⨓",
+	["sum"]              = "∑",
+	["sumint"]           = "⨋",
+	["upint"]            = "⨛",
+	["varointclockwise"] = "∲",
+	["xbsol"]            = "⧹",
+	["xsol"]             = "⧸",
+	["zcmp"]             = "⨟",
+	["zpipe"]            = "⨠",
+	["zproject"]         = "⨡",
 }
 
 local accent_chars = {
@@ -308,11 +278,59 @@ local passthrough_names = {
 }
 
 local bracket_decorators = {
-	["lfloor"] = { "⌊", "⌋", "bottom" },
-	["lceil"]  = { "⌈", "⌉", "top" },
-	["floor"]  = { "⌊", "⌋", "bottom" },
-	["ceil"]   = { "⌈", "⌉", "top" },
-	["round"]  = { "⌊", "⌉", "bottom" },
+	["Lbrbrak"]       = { "⟬", "⟭", "bottom" },
+	["Lparengtr"]     = { "⦕", "⦖", "bottom" },
+	["Lvzigzag"]      = { "⧚", "⧛", "bottom" },
+	["Rbrbrak"]       = { "⟬", "⟭", "bottom" },
+	["Rparenless"]    = { "⦕", "⦖", "bottom" },
+	["Rvzigzag"]      = { "⧚", "⧛", "bottom" },
+	["ceil"]          = { "⌈", "⌉", "top" },
+	["cuberoot"]      = { "∛", "∛", "bottom" },
+	["floor"]         = { "⌊", "⌋", "bottom" },
+	["fourthroot"]    = { "∜", "∜", "bottom" },
+	["lAngle"]        = { "⟪", "⟫", "bottom" },
+	["lBrace"]        = { "⦃", "⦄", "bottom" },
+	["lBrack"]        = { "⟦", "⟧", "bottom" },
+	["lParen"]        = { "⦅", "⦆", "bottom" },
+	["langledot"]     = { "⦑", "⦒", "bottom" },
+	["lbag"]          = { "⟅", "⟆", "bottom" },
+	["lblkbrbrak"]    = { "⦗", "⦘", "bottom" },
+	["lbrack"]        = { "[", "]", "bottom" },
+	["lbracklltick"]  = { "⦏", "⦐", "bottom" },
+	["lbrackubar"]    = { "⦋", "⦌", "bottom" },
+	["lbrackultick"]  = { "⦍", "⦎", "top" },
+	["lbrbrak"]       = { "❲", "❳", "bottom" },
+	["lceil"]         = { "⌈", "⌉", "top" },
+	["lcurvyangle"]   = { "⧼", "⧽", "bottom" },
+	["lfloor"]        = { "⌊", "⌋", "bottom" },
+	["lgroup"]        = { "⟮", "⟯", "bottom" },
+	["llangle"]       = { "⦉", "⦊", "bottom" },
+	["llparenthesis"] = { "⦇", "⦈", "bottom" },
+	["longdivision"]  = { "⟌", "⟌", "bottom" },
+	["lparen"]        = { "(", ")", "bottom" },
+	["lparenless"]    = { "⦓", "⦔", "bottom" },
+	["lvzigzag"]      = { "⧘", "⧙", "bottom" },
+	["mathexclam"]    = { "!", "!", "bottom" },
+	["rAngle"]        = { "⟪", "⟫", "bottom" },
+	["rBrace"]        = { "⦃", "⦄", "bottom" },
+	["rBrack"]        = { "⟦", "⟧", "bottom" },
+	["rParen"]        = { "⦅", "⦆", "bottom" },
+	["rangledot"]     = { "⦑", "⦒", "bottom" },
+	["rbag"]          = { "⟅", "⟆", "bottom" },
+	["rblkbrbrak"]    = { "⦗", "⦘", "bottom" },
+	["rbrack"]        = { "[", "]", "bottom" },
+	["rbracklrtick"]  = { "⦍", "⦎", "bottom" },
+	["rbrackubar"]    = { "⦋", "⦌", "bottom" },
+	["rbrackurtick"]  = { "⦏", "⦐", "top" },
+	["rbrbrak"]       = { "❲", "❳", "bottom" },
+	["rcurvyangle"]   = { "⧼", "⧽", "bottom" },
+	["rgroup"]        = { "⟮", "⟯", "bottom" },
+	["round"]         = { "⌊", "⌉", "bottom" },
+	["rparen"]        = { "(", ")", "bottom" },
+	["rparengtr"]     = { "⦓", "⦔", "bottom" },
+	["rrangle"]       = { "⦉", "⦊", "bottom" },
+	["rrparenthesis"] = { "⦇", "⦈", "bottom" },
+	["rvzigzag"]      = { "⧘", "⧙", "bottom" },
 }
 
 local over_decorators = {

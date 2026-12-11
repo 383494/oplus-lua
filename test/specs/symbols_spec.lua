@@ -52,17 +52,6 @@ local function command_candidates(name)
   }
 end
 
-local function attach_candidates(ch, marker)
-  return {
-    {
-      { kind = "symexp", sym = "x" },
-      { kind = marker },
-      { kind = "explist", exps = { { kind = "symexp", sym = ch } } },
-    },
-    { { kind = "symexp", sym = ch } },
-  }
-end
-
 local function font_candidates(tname, ch)
   return {
     {
@@ -98,17 +87,6 @@ describe("symbols layout", function()
     end)
   end
 
-  it("sub_letters", function()
-    for _, ch in ipairs(sorted_keys(symbols.sub_letters)) do
-      check_layout("sub_letters", ch, attach_candidates(ch, "subexp"))
-    end
-  end)
-
-  it("sup_letters", function()
-    for _, ch in ipairs(sorted_keys(symbols.sup_letters)) do
-      check_layout("sup_letters", ch, attach_candidates(ch, "supexp"))
-    end
-  end)
 
   for _, tname in ipairs({ "mathbb", "mathcal", "mathfrak" }) do
     local table_name = tname
@@ -184,15 +162,6 @@ local function typst_font_sources(tname, ch)
   return { "$" .. tname .. "(\"" .. ch .. "\")$" }
 end
 
-local function latex_attach_sources(ch, marker)
-  if marker == "subexp" then return { "$x_{\\text{" .. ch .. "}}$" } end
-  return { "$x^{\\text{" .. ch .. "}}$" }
-end
-
-local function typst_attach_sources(ch, marker)
-  if marker == "subexp" then return { "$x_(\"" .. ch .. "\")$" } end
-  return { "$x^(\"" .. ch .. "\")$" }
-end
 
 local function latex_frac_sources(a, b)
   return { "$\\frac{" .. a .. "}{" .. b .. "}$" }
@@ -212,9 +181,6 @@ local function symbol_specs(lang)
       function(name) return sources(name) end,
     }
   end
-  local attach = lang == "latex" and latex_attach_sources or typst_attach_sources
-  specs[#specs + 1] = { "sub_letters", symbols.sub_letters, function(ch) return attach(ch, "subexp") end }
-  specs[#specs + 1] = { "sup_letters", symbols.sup_letters, function(ch) return attach(ch, "supexp") end }
   local font = lang == "latex" and latex_font_sources or typst_font_sources
   for _, tname in ipairs({ "mathbb", "mathcal", "mathfrak" }) do
     specs[#specs + 1] = {
@@ -223,6 +189,7 @@ local function symbol_specs(lang)
       function(ch) return font(tname, ch) end,
     }
   end
+
   local frac = lang == "latex" and latex_frac_sources or typst_frac_sources
   specs[#specs + 1] = {
     "frac_set",
