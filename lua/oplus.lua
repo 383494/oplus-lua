@@ -5,7 +5,7 @@
 
 local frontends = require("oplus.frontends")
 
-frontends.register("latex", require("oplus.latex_ts"))
+frontends.register("latex", require("oplus.latex"))
 frontends.register("typst", require("oplus.typst"))
 
 local render = require("oplus.render")
@@ -18,5 +18,4 @@ return {
   grid = require("oplus.grid"),
   symbols = require("oplus.symbols"),
   utf8 = require("oplus.utf8"),
-  latex = require("oplus.latex"),
 }

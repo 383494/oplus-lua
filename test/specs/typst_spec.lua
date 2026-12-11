@@ -21,7 +21,7 @@ describe("oplus.typst", function()
     pending("typst tree-sitter parser not available")
     return
   end
-  for _, path in ipairs(fixture.paths(root .. "/test/fixtures/cases_typst")) do
+  for _, path in ipairs(fixture.paths(root .. "/test/fixtures/typst")) do
     local name = path:match("([^/]+)%.txt$")
     it(name, function()
       local input, expected = fixture.read(path)

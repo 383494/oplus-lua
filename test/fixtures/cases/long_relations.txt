@@ -1,3 +1,0 @@
-x = a + b \le c - d \ge e
----
-x = a + b ≤ c - d ≥ e

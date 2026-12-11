@@ -1,4 +1,0 @@
-\iint_D f\,dA
----
-∬ f dA
-D     

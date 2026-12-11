@@ -1,25 +1,28 @@
-local latex = require("oplus.latex")
-local ascii = require("oplus.ascii")
+-- tree-sitter LaTeX fixtures. Inputs are wrapped in `$...$` as the plugin
+-- does; the expected drawing comes from the fixture's output section.
+local oplus = require("oplus")
 local fixture = require("test.support.fixture")
+local ts = require("test.support.ts")
 
 local here = (debug.getinfo(1, "S").source:gsub("^@", "")):match("^(.*)/test/")
 local root = os.getenv("OPLUS_ROOT") or here or "."
+local parser = ts.parser("latex")
 
-describe("oplus.latex (handwritten parser)", function()
-  for _, path in ipairs(fixture.paths(root .. "/test/fixtures/cases")) do
+describe("oplus.latex", function()
+  if not parser then
+    pending("latex tree-sitter parser not available")
+    return
+  end
+  for _, path in ipairs(fixture.paths(root .. "/test/fixtures/latex")) do
     local name = path:match("([^/]+)%.txt$")
     it(name, function()
       local input, expected = fixture.read(path)
-      local exp = latex.parse_all(input)
-      local g = ascii.to_ascii({ exp }, 1)
-      local got = {}
-      for line in tostring(g):gmatch("([^\n]*)\n?") do
-        if line ~= "" or got[#got] ~= nil then got[#got + 1] = line end
-      end
-      while #got > 0 and got[#got] == "" do table.remove(got) end
-      local want = {}
-      for _, l in ipairs(expected) do want[#want + 1] = l end
-      assert.same(want, got, name)
+      local tree = parser:parse("$" .. input .. "$")
+      local drawing = oplus.render(tree:root_node(), {
+        lang = "latex",
+        text = function(node) return ts.text(node, tree:source_text()) end,
+      })
+      assert.same(expected, drawing.lines, name)
     end)
   end
 end)

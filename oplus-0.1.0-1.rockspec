@@ -30,7 +30,6 @@ build = {
     ["oplus.frontends"] = "lua/oplus/frontends.lua",
     ["oplus.grid"] = "lua/oplus/grid.lua",
     ["oplus.latex"] = "lua/oplus/latex.lua",
-    ["oplus.latex_ts"] = "lua/oplus/latex_ts.lua",
     ["oplus.render"] = "lua/oplus/render.lua",
     ["oplus.symbols"] = "lua/oplus/symbols.lua",
     ["oplus.treesitter.lts"] = "lua/oplus/treesitter/lts.lua",

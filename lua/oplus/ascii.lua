@@ -809,7 +809,7 @@ function to_ascii(explist, exp_i)
     elseif exp.kind == "blockexp" then
       local sym = unpack_explist(exp.first)
       local name = sym.sym
-      -- Skip duplicate env name entry if present (handwritten parser wraps in explist)
+      -- Skip duplicate env name entry if present (parser wraps it in an explist)
       local next_exp = explist[exp_i + 1]
       local next_name = nil
       if next_exp and next_exp.kind == "symexp" then

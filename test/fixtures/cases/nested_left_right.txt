@@ -1,3 +1,0 @@
-\left( \left[ x \right] \right)
----
-([x])

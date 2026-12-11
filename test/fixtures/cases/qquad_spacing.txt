@@ -1,3 +1,0 @@
-a \qquad b
----
-a        b
