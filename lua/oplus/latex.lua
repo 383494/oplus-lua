@@ -454,6 +454,8 @@ local function walk_math_delimiter(node, ctx)
       local delim
       if t == "command_name" then
         delim = get_text(child, ctx):gsub("^\\", "")
+      elseif t == "word" and get_text(child, ctx) == "." then
+        delim = "."
       elseif not child:named() then
         delim = t
       end
@@ -488,10 +490,13 @@ local function walk_math_delimiter(node, ctx)
     return "par"
   end
   local open, close = side(open_char), side(close_char)
-  if open == "none" then exp.open_side = "none" end
-  if close == "none" then exp.close_side = "none" end
-  if open == "angle" or close == "angle" then
+  if open == "none" and close == "none" then
+    exp.open_side = "none"
+    exp.close_side = "none"
+  elseif open == "angle" or close == "angle" then
     exp.kind = "angexp"
+    exp.open_side = open
+    exp.close_side = close
   elseif open ~= close then
     exp.open_side = open
     exp.close_side = close

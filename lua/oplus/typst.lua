@@ -587,6 +587,8 @@ function M.walk_call(node, ctx)
 	local func_name = nil
 	local args = {}
 	local separators = {}
+	local pending_sep = nil
+	local named_args = {}
 
 	for child in node:iter_children() do
 		if child:named() then
@@ -595,16 +597,28 @@ function M.walk_call(node, ctx)
 			elseif child:type() == "field" then
 				local raw = get_text(child, ctx)
 				func_name = field_map[raw] or raw
+			elseif child:type() == "tagged" then
+				local tname, tvalue
+				for tc in child:iter_children() do
+					if tc:type() == "ident" then
+						tname = get_text(tc, ctx)
+					elseif tc:type() == "formula" then
+						tvalue = M.walk_formula(tc, ctx)
+					end
+				end
+				named_args[tname] = tvalue
 			elseif child:type() == "formula" then
 				local arg_nodes = M.walk_formula(child, ctx)
+				if pending_sep then
+					table.insert(separators, { type = pending_sep, pos = #args + 1 })
+					pending_sep = nil
+				end
 				table.insert(args, arg_nodes)
 			end
 		else
 			local text = get_text(child, ctx)
-			if text == ";" then
-				table.insert(separators, { type = "semicolon", pos = #args })
-			elseif text == "," then
-				table.insert(separators, { type = "comma", pos = #args })
+			if (text == ";" or text == ",") and #args > 0 then
+				pending_sep = (text == ";") and "semicolon" or "comma"
 			end
 		end
 	end
@@ -687,7 +701,7 @@ function M.walk_call(node, ctx)
 	end
 
 	if block_fns[func_name] then
-		return M.walk_block_call(func_name, args, separators, ctx)
+		return M.walk_block_call(func_name, args, separators, ctx, named_args)
 	end
 
 	if func_name == "frac" then
@@ -732,10 +746,21 @@ function M.walk_call(node, ctx)
 	return result
 end
 
-function M.walk_block_call(func_name, args, separators, ctx)
+function M.walk_block_call(func_name, args, separators, ctx, named_args)
 	local result = {}
 	local block_name = block_fns[func_name]
 	local content_exps = {}
+	if named_args and named_args.delim then
+		local str = extract_string(named_args.delim)
+		if str then
+			if str == "[" then block_name = "bmatrix"
+			elseif str == "|" then block_name = "vmatrix"
+			elseif str == "||" then block_name = "Vmatrix"
+			elseif str == "{" then block_name = "Bmatrix"
+			elseif str == "(" then block_name = "pmatrix"
+			end
+		end
+	end
 
 	if func_name == "binom" or func_name == "vec" or func_name == "cases" then
 		-- Each positional argument is a separate row
@@ -751,9 +776,6 @@ function M.walk_block_call(func_name, args, separators, ctx)
 		-- mat, cases: use comma/semicolon separators
 		local sep_idx = 1
 		for i, arg in ipairs(args) do
-			for _, n in ipairs(arg) do
-				table.insert(content_exps, n)
-			end
 			while sep_idx <= #separators and separators[sep_idx].pos == i do
 				if separators[sep_idx].type == "comma" then
 					table.insert(content_exps, { kind = "symexp", sym = "&" })
@@ -761,6 +783,9 @@ function M.walk_block_call(func_name, args, separators, ctx)
 					table.insert(content_exps, { kind = "funexp", sym = "\\" })
 				end
 				sep_idx = sep_idx + 1
+			end
+			for _, n in ipairs(arg) do
+				table.insert(content_exps, n)
 			end
 		end
 	end
@@ -798,16 +823,24 @@ function M.walk_group(node, ctx)
 		end
 	end
 
-	if open_delim == "{" then
+	local side = { ["("] = "par", ["["] = "brack", ["{"] = "brace", [")"] = "par", ["]"] = "brack", ["}"] = "brace" }
+	local open_side = open_delim and side[open_delim]
+	local close_side = close_delim and side[close_delim]
+	if open_delim == "{" and close_delim == "}" then
 		table.insert(result, { kind = "funexp", sym = "{" })
 		for _, n in ipairs(inner) do
 			table.insert(result, n)
 		end
 		table.insert(result, { kind = "funexp", sym = "}" })
-	elseif open_delim == "[" then
-		table.insert(result, { kind = "braexp", exp = { kind = "explist", exps = inner } })
 	else
-		table.insert(result, { kind = "parexp", exp = { kind = "explist", exps = inner } })
+		local exp = { kind = "parexp", exp = { kind = "explist", exps = inner } }
+		if open_side and close_side and open_side ~= close_side then
+			exp.open_side = open_side
+			exp.close_side = close_side
+		elseif open_side == "brack" or close_side == "brack" then
+			exp.kind = "braexp"
+		end
+		table.insert(result, exp)
 	end
 
 	return result
