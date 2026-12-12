@@ -8,9 +8,11 @@ jobs:
         lua: ['5.1', '5.4', 'luajit']
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin "${{ github.head_ref || github.ref_name }}"
+          git checkout -q FETCH_HEAD
       - name: Setup Lua
         uses: leafo/gh-actions-lua@v10
         with:
@@ -27,9 +29,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin "${{ github.head_ref || github.ref_name }}"
+          git checkout -q FETCH_HEAD
       - name: Setup neovim
         uses: rhysd/action-setup-vim@v1
         with:
