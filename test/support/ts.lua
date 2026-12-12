@@ -20,9 +20,11 @@ local function nvim_tree(lang)
     parse = function(_, source)
       local ok, parser = pcall(vim.treesitter.get_string_parser, source, lang)
       if not ok or not parser then return nil end
+      local ok2, trees = pcall(function() return parser:parse() end)
+      if not ok2 or not trees or not trees[1] then return nil end
       return setmetatable({
         source = source,
-        root = parser:parse()[1]:root(),
+        root = trees[1]:root(),
       }, Trees)
     end,
   }

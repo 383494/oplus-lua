@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        lua: ['5.1', '5.4', 'luajit']
+        lua: ['5.1', '5.4', 'luajit-2.1']
     steps:
       - name: Check out repository code
         run: |

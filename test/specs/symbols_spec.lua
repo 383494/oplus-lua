@@ -121,6 +121,7 @@ end
 local function render_ok(parser, lang, source, math_only)
   local ok, err = pcall(function()
     local tree = parser:parse(source)
+    if not tree then error("PARSER_UNAVAILABLE", 0) end
     local node = tree:root_node()
     if math_only then
       node = find(node, "math")
@@ -137,6 +138,7 @@ local function render_ok(parser, lang, source, math_only)
 end
 
 local function check_render(tname, key, parser, lang, sources, math_only)
+  if not parser then pending(lang .. " tree-sitter parser not available"); return end
   local last
   for _, source in ipairs(sources) do
     local ok, err = render_ok(parser, lang, source, math_only)
@@ -201,7 +203,7 @@ end
 
 local function define_language_specs(lang, parser)
   describe("symbols " .. lang, function()
-    if not parser then
+    if not parser or not parser:parse("$x$") then
       pending(lang .. " tree-sitter parser not available")
       return
     end

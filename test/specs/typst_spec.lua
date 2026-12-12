@@ -26,6 +26,7 @@ describe("oplus.typst", function()
     it(name, function()
       local input, expected = fixture.read(path)
       local tree = parser:parse("$" .. input .. "$")
+      if not tree then pending("typst tree-sitter parser not available"); return end
       local math = find(tree:root_node(), "math")
       assert.truthy(math, "no math node for " .. name)
       local drawing = oplus.render(math, {

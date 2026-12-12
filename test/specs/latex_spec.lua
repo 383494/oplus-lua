@@ -18,6 +18,7 @@ describe("oplus.latex", function()
     it(name, function()
       local input, expected = fixture.read(path)
       local tree = parser:parse("$" .. input .. "$")
+      if not tree then pending("latex tree-sitter parser not available"); return end
       local drawing = oplus.render(tree:root_node(), {
         lang = "latex",
         text = function(node) return ts.text(node, tree:source_text()) end,
