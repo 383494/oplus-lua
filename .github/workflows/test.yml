@@ -5,7 +5,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        lua: ['5.1', '5.4']
+        include:
+          - lua: lua5.1
+            luac: luac5.1
+          - lua: lua5.4
+            luac: luac5.4
+          - lua: luajit
+            luac: luajit
     steps:
       - name: Check out repository code
         run: |
@@ -13,32 +19,19 @@ jobs:
           git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
           git fetch -q --depth 1 origin "${{ github.head_ref || github.ref_name }}"
           git checkout -q FETCH_HEAD
-      - name: Setup Lua
-        uses: leafo/gh-actions-lua@v10
-        with:
-          luaVersion: ${{ matrix.lua }}
+      - name: Install ${{ matrix.lua }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ${{ matrix.lua }} $( [ "${{ matrix.lua }}" = luajit ] || echo ${{ matrix.luac }} )
       - name: Syntax check
         run: |
-          find lua test -name '*.lua' -print0 | xargs -0 -n1 luac -p
-      - name: Run test suite (plain Lua, no tree-sitter)
-        run: lua test/run.lua
-
-  test-luajit:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository code
-        run: |
-          git init -q --object-format=sha256 .
-          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
-          git fetch -q --depth 1 origin "${{ github.head_ref || github.ref_name }}"
-          git checkout -q FETCH_HEAD
-      - name: Install LuaJIT
-        run: sudo apt-get update && sudo apt-get install -y luajit
-      - name: Syntax check
-        run: |
-          for f in $(find lua test -name "*.lua"); do luajit -e "assert(loadfile(\"$f\"))" || exit 1; done
-      - name: Run test suite (LuaJIT, no tree-sitter)
-        run: luajit test/run.lua
+          if [ "${{ matrix.luac }}" = luajit ]; then
+            for f in $(find lua test -name "*.lua"); do luajit -e "assert(loadfile(\"$f\"))" || exit 1; done
+          else
+            find lua test -name '*.lua' -print0 | xargs -0 -n1 ${{ matrix.luac }} -p
+          fi
+      - name: Run test suite (${{ matrix.lua }}, no tree-sitter)
+        run: ${{ matrix.lua }} test/run.lua
 
   test-neovim:
     runs-on: ubuntu-latest
