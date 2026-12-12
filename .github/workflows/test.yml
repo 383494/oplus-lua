@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        lua: ['5.1', '5.4', 'luajit-2.1']
+        lua: ['5.1', '5.4']
     steps:
       - name: Check out repository code
         run: |
@@ -17,13 +17,28 @@ jobs:
         uses: leafo/gh-actions-lua@v10
         with:
           luaVersion: ${{ matrix.lua }}
-      - name: Setup LuaRocks
-        uses: leafo/gh-actions-luarocks@v4
       - name: Syntax check
         run: |
           find lua test -name '*.lua' -print0 | xargs -0 -n1 luac -p
       - name: Run test suite (plain Lua, no tree-sitter)
         run: lua test/run.lua
+
+  test-luajit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository code
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin "${{ github.head_ref || github.ref_name }}"
+          git checkout -q FETCH_HEAD
+      - name: Install LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y luajit
+      - name: Syntax check
+        run: |
+          for f in $(find lua test -name "*.lua"); do luajit -e "assert(loadfile(\"$f\"))" || exit 1; done
+      - name: Run test suite (LuaJIT, no tree-sitter)
+        run: luajit test/run.lua
 
   test-neovim:
     runs-on: ubuntu-latest
