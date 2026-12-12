@@ -1,0 +1,35 @@
+name: Test oplus
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        lua: ['5.1', '5.4', 'luajit']
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+      - name: Setup Lua
+        uses: leafo/gh-actions-lua@v10
+        with:
+          luaVersion: ${{ matrix.lua }}
+      - name: Setup LuaRocks
+        uses: leafo/gh-actions-luarocks@v4
+      - name: Syntax check
+        run: |
+          find lua test -name '*.lua' -print0 | xargs -0 -n1 luac -p
+      - name: Run test suite (plain Lua, no tree-sitter)
+        run: lua test/run.lua
+
+  test-neovim:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+      - name: Setup neovim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: nightly
+      - name: Run test suite (Neovim, includes tree-sitter specs)
+        run: nvim --headless -l test/run.lua
