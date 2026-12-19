@@ -1,0 +1,3 @@
+and.double + or.curly
+---
+ ⩓  +  ⋎ 

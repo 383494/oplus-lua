@@ -37,7 +37,7 @@ function Node:end_byte() return self._stop end
 local function flatten(spec)
   if type(spec) == "string" then return spec end
   local parts = {}
-  for _, child in ipairs(spec[2] and { spec[2] } or {}) do
+  for _, child in ipairs(spec[2] or {}) do
     parts[#parts + 1] = flatten(child)
   end
   return table.concat(parts)

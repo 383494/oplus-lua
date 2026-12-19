@@ -1,0 +1,3 @@
+a bag.l b bracket.r c
+---
+a ⟅ b]c

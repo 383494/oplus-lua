@@ -1,0 +1,3 @@
+A subset.eq B in.not C
+---
+A ⊆ B ∉ C

@@ -1,0 +1,3 @@
+a and b or c
+---
+a ∧ b ∨ c

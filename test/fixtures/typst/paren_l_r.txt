@@ -1,0 +1,3 @@
+a paren.l b paren.r c
+---
+a ( b ) c

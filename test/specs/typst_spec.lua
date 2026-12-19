@@ -37,3 +37,44 @@ describe("oplus.typst", function()
     end)
   end
 end)
+
+-- IR-level specs through the Typst frontend with hand-built nodes, so they run
+-- without a tree-sitter parser.
+local fake = require("test.support.fake_tree")
+
+local function ir_of(spec)
+  local node, ctx = fake.build(spec)
+  local parsed = oplus.parse_math_node(node, "typst", ctx.text)
+  assert.same({ kind = "explist" }, { kind = parsed.kind })
+  return parsed.exps
+end
+
+describe("oplus.typst mappings", function()
+  it("renders standalone delimiter variants as plain glyphs", function()
+    assert.same({ kind = "symexp", sym = "⟅" },
+      ir_of({ "math", { { "formula", { { "ident", { "bag" } } } } } })[1])
+    assert.same({ kind = "symexp", sym = "[" },
+      ir_of({ "math", { { "formula", { { "field", { { "ident", { "bracket" } }, ".", { "ident", { "l" } } } } } } } })[1])
+    assert.same({ kind = "symexp", sym = "⟫" },
+      ir_of({ "math", { { "formula", { { "field", {
+        { "field", { { "ident", { "chevron" } }, ".", { "ident", { "r" } } } },
+        ".", { "ident", { "double" } },
+      } } } } } })[1])
+  end)
+
+  it("maps symbolic names to oplus names", function()
+    assert.same({ kind = "funexp", sym = "wedge" },
+      ir_of({ "math", { { "formula", { { "ident", { "and" } } } } } })[1])
+    assert.same({ kind = "funexp", sym = "Rightarrow" },
+      ir_of({ "math", { { "formula", { { "field", { { "ident", { "arrow" } }, ".", { "ident", { "r" } }, ".", { "ident", { "double" } } } } } } } })[1])
+  end)
+
+  it("keeps accent behavior in call position", function()
+    local exps = ir_of({ "math", { { "formula", { { "call", {
+      { "ident", { "dot" } },
+      { "formula", { { "letter", { "x" } } } },
+    } } } } } })
+    assert.same({ kind = "funexp", sym = "dot" }, exps[1])
+    assert.same({ kind = "symexp", sym = "x" }, exps[2].exps[1])
+  end)
+end)
