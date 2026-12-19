@@ -60,6 +60,8 @@ describe("oplus.typst mappings", function()
         { "field", { { "ident", { "chevron" } }, ".", { "ident", { "r" } } } },
         ".", { "ident", { "double" } },
       } } } } } })[1])
+    assert.same({ kind = "symexp", sym = "⏞" },
+      ir_of({ "math", { { "formula", { { "field", { { "ident", { "brace" } }, ".", { "ident", { "t" } } } } } } } })[1])
   end)
 
   it("maps symbolic names to oplus names", function()

@@ -1,0 +1,3 @@
+a bracket.t b bracket.b c
+---
+a ⎴ b ⎵ c

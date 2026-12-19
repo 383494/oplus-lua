@@ -1,0 +1,3 @@
+a paren.t b paren.b c
+---
+a ⏜ b ⏝ c

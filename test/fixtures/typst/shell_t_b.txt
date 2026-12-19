@@ -1,0 +1,3 @@
+a shell.t b shell.b c
+---
+a ⏠ b ⏡ c

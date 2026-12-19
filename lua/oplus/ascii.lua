@@ -704,6 +704,8 @@ function to_ascii(explist, exp_i)
     		local next_exp = explist[exp_i+1]
     		if next_exp and (next_exp.kind == "parexp" or next_exp.kind == "braexp") then
     			g = grid:new(#name, 1, {name})
+    		elseif #gs > 0 then
+    			g = grid:new(#name + 2, 1, {" " .. name .. " "})
     		else
     			g = grid:new(#name + 1, 1, {name .. " "})
     		end

@@ -79,7 +79,7 @@ end })
 local pattern = arg and arg[1]
 for _, file in ipairs({
   "utf8_spec", "frontends_spec", "latex_spec", "typst_spec",
-  "render_spec", "lts_spec", "symbols_spec",
+  "render_spec", "lts_spec", "symbols_spec", "typst_sym_spec",
 }) do
   loadfile(root .. "/test/specs/" .. file .. ".lua")()
 end

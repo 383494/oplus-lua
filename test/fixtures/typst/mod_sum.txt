@@ -1,0 +1,5 @@
+sum_(i=0)^n mod p
+---
+   n          
+   ∑     mod p
+(i = 0)       
