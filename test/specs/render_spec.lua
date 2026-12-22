@@ -81,17 +81,31 @@ describe("oplus.render", function()
     assert.same("num", d.cells[1][1].t)
   end)
 
-  it("returns an empty drawing on frontend errors unless strict", function()
+  it("returns the raw source text on frontend errors unless strict", function()
     frontends.register("spec-render-error", {
       parse_math_node = function() error("boom from frontend") end,
     })
-    local n, ctx = node("a")
+    local n, ctx = node("a + b")
     local d = oplus.render(n, { lang = "spec-render-error", text = ctx.text })
-    assert.same(0, d.h)
-    assert.same(0, #d.lines)
+    assert.same({ "a + b" }, d.lines)
+    assert.same("sym", d.cells[1][1].t)
     assert.has_error(function()
       oplus.render(n, { lang = "spec-render-error", text = ctx.text, strict = true })
     end, "boom from frontend")
+  end)
+
+  it("renders the raw source text when layout fails", function()
+    frontends.register("spec-render-bad-ir", {
+      parse_math_node = function()
+        return { kind = "explist", exps = { { kind = "weird" } } }
+      end,
+    })
+    local n, ctx = node("foo bar")
+    local d = oplus.render(n, { lang = "spec-render-bad-ir", text = ctx.text })
+    assert.same({ "foo bar" }, d.lines)
+    assert.has_error(function()
+      oplus.render(n, { lang = "spec-render-bad-ir", text = ctx.text, strict = true })
+    end, "Unrecognized token")
   end)
 
   it("applies style overrides only for the call", function()
@@ -123,5 +137,30 @@ describe("oplus.render", function()
     assert.same(2, frac.my)
     assert.same(table.concat(frac.lines, "\n"), tostring(frac))
     assert_cells_match(frac)
+  end)
+
+  it("prefixes unknown funexp names only when the frontend asks for it", function()
+    local function register_unknown(lang, prefix)
+      frontends.register(lang, {
+        unknown_prefix = prefix,
+        parse_math_node = function()
+          return { kind = "explist", exps = { { kind = "funexp", sym = "foo" } } }
+        end,
+      })
+    end
+    local n, ctx = node("a")
+
+    register_unknown("spec-render-neutral")
+    assert.same({ "foo" },
+      oplus.render(n, { lang = "spec-render-neutral", text = ctx.text }).lines)
+
+    register_unknown("spec-render-prefixed", "\\")
+    assert.same({ "\\foo" },
+      oplus.render(n, { lang = "spec-render-prefixed", text = ctx.text }).lines)
+
+    -- The prefix is scoped to the call and restored afterwards.
+    assert.same({ "foo" },
+      oplus.render(n, { lang = "spec-render-neutral", text = ctx.text }).lines)
+    assert.same("", oplus.ascii.get_unknown_prefix())
   end)
 end)

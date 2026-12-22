@@ -1,5 +1,8 @@
 local M = {}
 
+-- Unknown command names keep their LaTeX leading backslash when rendered.
+M.unknown_prefix = "\\"
+
 local get_text = function(node, ctx)
   return ctx.text(node)
 end

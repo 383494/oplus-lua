@@ -13,6 +13,11 @@ local plain_functions = symbols.plain_functions
 
 local to_ascii
 
+-- Prefix shown before an unknown `funexp` name; set by the renderer from
+-- the frontend's `unknown_prefix` (LaTeX uses "\", typst and custom
+-- frontends default to "").
+local unknown_prefix = ""
+
 local utf8 = require('oplus.utf8')
 
 local function utf8len(str)
@@ -816,9 +821,10 @@ function to_ascii(explist, exp_i)
    	elseif name == "limits" or name == "nolimits" then
     	  -- consumed: sub/sup already stacked by stack_subsup
 
-    	else
-    		g = grid:new(utf8len("\\" .. name), 1, { "\\" .. name })
-    	end
+   	else
+    		local shown = unknown_prefix .. name
+    		g = grid:new(utf8len(shown), 1, { shown })
+   	end
 
     elseif exp.kind == "parexp" or exp.kind == "braexp" or exp.kind == "angexp"
         or exp.kind == "barexp" or exp.kind == "braceexp" then
@@ -939,4 +945,10 @@ end
 
 return {
   to_ascii = to_ascii,
+  set_unknown_prefix = function(prefix)
+    unknown_prefix = prefix or ""
+  end,
+  get_unknown_prefix = function()
+    return unknown_prefix
+  end,
 }
